@@ -241,6 +241,33 @@ def test_spacecharge_pic(solver, test_context):
 
 
 @for_all_test_contexts
+def test_spacecharge_bigaussian_zkick_off_center(test_context):
+    sigma = 2e-3
+    sigma_z = 0.3
+    sc = xf.SpaceChargeBiGaussian(
+        _context=test_context, length=100,
+        mean_x=-2*sigma, mean_y=-2*sigma, sigma_x=sigma, sigma_y=sigma,
+        longitudinal_profile=xf.LongitudinalProfileQGaussian(
+            number_of_particles=2e11, sigma_z=sigma_z),
+        z_kick_num_integ_per_sigma=100,
+    )
+
+    # The first four probes lie on the same equipotential of the round beam.
+    # The last is the reflection of the origin through the beam centre.
+    p = xp.Particles(
+        _context=test_context, p0c=25.92e9, zeta=sigma_z,
+        x=sigma * np.array([-1, -1, -3, -3, -4]),
+        y=sigma * np.array([-1, -3, -1, -3, -4]),
+    )
+    sc.track(p)
+
+    delta = test_context.nparray_from_context_array(p.delta)
+    assert delta[0] > 0
+    np.testing.assert_allclose(delta[:4], delta[0], rtol=1e-5, atol=0)
+    np.testing.assert_allclose(delta[4], 0, atol=1e-5 * delta[0])
+
+
+@for_all_test_contexts
 @fix_random_seed(4342599)
 def test_spacecharge_pic_zkick(test_context):
 
