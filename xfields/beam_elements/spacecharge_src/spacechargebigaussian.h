@@ -52,8 +52,8 @@ void SpaceChargeBiGaussian_track_local_particle(
 
 		if (z_kick_num_integ_per_sigma > 0){
 
-			const int64_t x_sigma = (int64_t)(x / BiGaussianFieldMapData_get_sigma_x(fmap));
-			const int64_t y_sigma = (int64_t)(y / BiGaussianFieldMapData_get_sigma_y(fmap));
+			const int64_t x_sigma = (int64_t)(fabs(x) / BiGaussianFieldMapData_get_sigma_x(fmap));
+			const int64_t y_sigma = (int64_t)(fabs(y) / BiGaussianFieldMapData_get_sigma_y(fmap));
 
 			int64_t n_sigma;
 			if (x_sigma > y_sigma){
@@ -68,23 +68,21 @@ void SpaceChargeBiGaussian_track_local_particle(
 			}
 			const int64_t n_integ = n_sigma * z_kick_num_integ_per_sigma;
 
-			const double dx = fabs(x / (n_integ - 1));
-			const double dy = fabs(y / (n_integ - 1));
+			const double dx = x / (n_integ - 1);
+			const double dy = y / (n_integ - 1);
 
-			double phi = 0.0;
-			double dphi_integ = 0.0;
-			for (int ii=0; ii<n_integ; ii++){
+			// Trapezoidal rule from (0, 0) to (x, y). Reuse the field at the particle.
+			double phi = 0.5 * (dphi_dx*dx + dphi_dy*dy);
+			for (int64_t ii=0; ii<n_integ-1; ii++){
 				double const x_integ = ii*dx;
 				double const y_integ = ii*dy;
 				double dphi_dx_integ, dphi_dy_integ;
 				BiGaussianFieldMap_get_dphi_dx_dphi_dy(fmap, x_integ, y_integ,
 									            &dphi_dx_integ, &dphi_dy_integ);
 
-				dphi_integ = dphi_dx_integ*dx + dphi_dy_integ*dy;
-
-				phi += dphi_integ;
+				const double weight = (ii == 0) ? 0.5 : 1.0;
+				phi += weight * (dphi_dx_integ*dx + dphi_dy_integ*dy);
 			}
-			phi -= 0.5 * dphi_integ;
 
 			double const lam_prime =
 				LongitudinalProfileQGaussian_line_density_derivative_scalar(prof, z);
